@@ -996,6 +996,21 @@ def test_stream_with_invalid_metadata_fails(
     )
 
 
+def test_request_deserializer_raises(
+    pb: tuple[Any, Any], kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def bad(data: bytes) -> bytes:
+        raise ValueError("boom")
+
+    # Generated handlers use Msg.FromString as the request deserializer.
+    monkeypatch.setattr(pb[0].Msg, "FromString", bad)
+    assert asyncio.run(_unary(pb, kind, _echo)) == (
+        grpc.StatusCode.UNKNOWN,
+        "Unexpected <class 'ValueError'>: boom",
+        [],
+    )
+
+
 def test_ascii_bytes_on_a_text_key_go_out_as_text(
     pb: tuple[Any, Any], kind: str
 ) -> None:

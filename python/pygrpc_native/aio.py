@@ -650,8 +650,11 @@ class Server(_Codec, _Methods, aio.Server):
             if not call.admitted:
                 self._end(call, grpc.StatusCode.RESOURCE_EXHAUSTED, _LIMIT_EXCEEDED)
                 return
-            ok, request = self._request(call, payload)
-            if not ok:
+            try:
+                deserializer = call.handler.request_deserializer
+                request = payload if deserializer is None else deserializer(payload)
+            except Exception as exc:
+                self._failed(call, context, exc)
                 return
             if call.streaming:
                 await self._run_stream(call, context, request)
